@@ -39,18 +39,13 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="lib/leaflet.css" />
 
-    <!-- Globe.gl (requires Three.js implicitly via its bundle usually, but globe.gl standalone includes it) -->
-    <script src="lib/globe.gl.js"></script>
+    <!-- Globe.gl script removed for optimization -->
 
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-    <button id="mode-toggle">🌍 지구본 모드</button>
-    <button id="sound-toggle">🔊 소리 켜짐</button>
-
     <div id="map"></div>
-    <div id="globe" class="hidden"></div>
 
     <div id="info-panel" class="hidden">
         <h1 id="country-name">나라 이름</h1>
@@ -70,9 +65,7 @@
     <script src="lib/leaflet.js"></script>
 
     <!-- Scripts -->
-    <script src="lib/three-globe.js"></script>
     <script src="lib/world_geojson.js"></script>
-    <script src="lib/earth_water_base64.js"></script>
     <script src="countries_data.js"></script>
     <script src="kr_capitals.js"></script>
     <script src="script.js"></script>
