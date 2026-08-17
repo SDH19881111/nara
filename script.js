@@ -1,5 +1,25 @@
 let worldData = null;
-const countryCache = {}; // Cache API responses to save memory and network
+const countryCache = {};
+
+// Natural Earth uses separate codes for a few disputed regions.
+// Connect them to the closest matching entry in the local country dataset.
+const geoCountryAliases = {
+    CYN: 'CYP',
+    SOL: 'SOM',
+    KOS: 'UNK'
+};
+
+const geoDisplayNames = {
+    CYN: '북키프로스',
+    SOL: '소말릴란드',
+    KOS: '코소보'
+};
+
+const countryByCode = new Map();
+allCountriesData.forEach(country => {
+    countryByCode.set(country.cca2, country);
+    countryByCode.set(country.cca3, country);
+});
 
 // UI Elements
 const infoPanel = document.getElementById('info-panel');
@@ -17,8 +37,9 @@ const mapBounds = [
     [-90, -180],
     [90, 180]
 ];
-const map = L.map('map', { 
+const map = L.map('map', {
     zoomControl: false,
+    preferCanvas: true,
     maxBounds: mapBounds,
     maxBoundsViscosity: 1.0
 }).setView([20, 0], 2);
@@ -32,13 +53,6 @@ L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/
     bounds: mapBounds
 }).addTo(map);
 
-const capitalIcon = L.divIcon({
-    className: 'capital-icon-container',
-    html: '<div class="capital-marker"></div>',
-    iconSize: [20, 20],
-    iconAnchor: [10, 10]
-});
-
 let geojsonLayer;
 let currentCapitalMarker;
 let selectedFeatureId = null;
@@ -49,7 +63,7 @@ const highlightStyle = { color: "#fff", weight: 2, fillColor: "#FF6B6B", fillOpa
 const selectedStyle = { color: "#fff", weight: 3, fillColor: "#FFE66D", fillOpacity: 0.9 };
 
 // ----------------------------------------------------
-// DATA FETCHING 
+// DATA FETCHING
 // ----------------------------------------------------
 try {
     worldData = worldGeoJsonData;
@@ -84,8 +98,9 @@ try {
 // ----------------------------------------------------
 // CLICK HANDLER
 // ----------------------------------------------------
-async function handleLocationClick(feature, layer = null) {
+function handleLocationClick(feature, layer = null) {
     welcomeMsg.style.display = 'none';
+    map.stop();
 
     // Set selection state
     selectedFeatureId = feature.id;
@@ -105,25 +120,26 @@ async function handleLocationClick(feature, layer = null) {
         return;
     }
 
+    const countryCode = geoCountryAliases[isoCode] || isoCode;
+
     try {
         infoPanel.classList.remove('hidden');
         countryNameEl.innerText = "로딩 중... 🚀";
         capitalNameEl.innerText = "찾는 중...";
-        countryFlagEl.style.display = 'none';
+        countryFlagEl.style.visibility = 'hidden';
 
         let countryData;
         if (countryCache[isoCode]) {
             countryData = countryCache[isoCode];
         } else {
-            // Find country in local data (allCountriesData) by cca3 code
-            countryData = allCountriesData.find(c => c.cca3 === isoCode || c.cca2 === isoCode);
+            countryData = countryByCode.get(countryCode);
             if (!countryData) {
                 throw new Error("Country not found in local data");
             }
-            countryCache[isoCode] = countryData; // Save to cache
+            countryCache[isoCode] = countryData;
         }
 
-        let koreanName = countryData.translations?.kor?.common || countryData.name.common;
+        let koreanName = geoDisplayNames[isoCode] || countryData.translations?.kor?.common || countryData.name.common;
         if (koreanName === '조선' || koreanName === '조선민주주의인민공화국') {
             koreanName = '북한';
         } else if (koreanName === '한국' || koreanName === '남한') {
@@ -142,8 +158,17 @@ async function handleLocationClick(feature, layer = null) {
 
         // Update UI
         countryNameEl.innerText = koreanName;
+        countryFlagEl.onload = () => {
+            countryFlagEl.style.visibility = 'visible';
+        };
+        countryFlagEl.onerror = () => {
+            countryFlagEl.style.display = 'none';
+        };
         countryFlagEl.src = flagUrl;
         countryFlagEl.style.display = 'block';
+        if (countryFlagEl.complete && countryFlagEl.naturalWidth > 0) {
+            countryFlagEl.style.visibility = 'visible';
+        }
         capitalNameEl.innerText = capitalNameKor;
 
         // Map updates (2D)
@@ -156,7 +181,7 @@ async function handleLocationClick(feature, layer = null) {
                 html: `
                     <div style="position: relative; width: 20px; height: 20px; pointer-events: none;">
                         <div class="capital-marker" style="margin: 0; width: 100%; height: 100%;"></div>
-                        <div style="position: absolute; top: 25px; left: 50%; transform: translateX(-50%); background: white; color: black; padding: 2px 5px; border-radius: 5px; font-size: 12px; white-space: nowrap; font-family: 'Jua', sans-serif; box-shadow: 0 2px 4px rgba(0,0,0,0.3); border: 1px solid #FF6B6B;">
+                        <div style="position: absolute; top: 25px; left: 50%; transform: translateX(-50%); background: white; color: black; padding: 2px 5px; border-radius: 5px; font-size: 12px; white-space: nowrap; font-family: inherit; box-shadow: 0 2px 4px rgba(0,0,0,0.3); border: 1px solid #FF6B6B;">
                             ${capitalNameKor}
                         </div>
                     </div>
@@ -193,8 +218,8 @@ async function handleLocationClick(feature, layer = null) {
 
             // Custom tweaking for giant countries crossing anti-meridian or weirdly shaped
             if (feature.id === 'RUS') {
-                centerLat = 64.0; 
-                centerLng = 90.0; 
+                centerLat = 64.0;
+                centerLng = 90.0;
                 latSpan = 40;
             } else if (feature.id === 'CAN') {
                 centerLat = 62.0;
@@ -215,30 +240,49 @@ async function handleLocationClick(feature, layer = null) {
             const screenWidth = window.innerWidth;
             const isMobile = screenWidth <= 768;
 
-            const panelHeightRatio = isMobile ? 0.35 : 0.25;
+            const panelHeightRatio = isMobile ? 0.18 : 0.12;
             const degreeOffset = (latSpan || 20) * panelHeightRatio * 0.8;
             centerLat -= degreeOffset;
 
             // Update 2D map to fit the entire bounds with padding, accounting for the panel
-            let paddingBottom = isMobile ? screenHeight * 0.45 : 250;
+            const paddingBottom = isMobile
+                ? Math.min(infoPanel.offsetHeight + 30, screenHeight * 0.38)
+                : 80;
+            const motionDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? 0
+                : (isMobile ? 0.5 : 0.75);
 
             if (feature.id === 'RUS' || feature.id === 'FRA') {
                 const zoomLevel = isMobile ? 1.5 : 2.5;
-                map.flyTo([centerLat, centerLng], zoomLevel, { duration: 1.5, easeLinearity: 0.25 });
+                if (motionDuration === 0) {
+                    map.setView([centerLat, centerLng], zoomLevel, { animate: false });
+                } else {
+                    map.flyTo([centerLat, centerLng], zoomLevel, { duration: motionDuration, easeLinearity: 0.25 });
+                }
             } else if (feature.id === 'USA' || feature.id === 'CAN') {
                 const zoomLevel = isMobile ? 2.5 : 3.5;
-                map.flyTo([centerLat, centerLng], zoomLevel, { duration: 1.5, easeLinearity: 0.25 });
+                if (motionDuration === 0) {
+                    map.setView([centerLat, centerLng], zoomLevel, { animate: false });
+                } else {
+                    map.flyTo([centerLat, centerLng], zoomLevel, { duration: motionDuration, easeLinearity: 0.25 });
+                }
             } else {
-                map.flyToBounds(bounds, {
+                const fitOptions = {
                     paddingTopLeft: [20, 20],
                     paddingBottomRight: [20, paddingBottom],
-                    duration: 1.5,
+                    animate: motionDuration > 0,
+                    duration: motionDuration,
                     maxZoom: 5
-                });
+                };
+                if (motionDuration === 0) {
+                    map.fitBounds(bounds, fitOptions);
+                } else {
+                    map.flyToBounds(bounds, fitOptions);
+                }
             }
         } else if (capitalLatLng) {
             // Fallback for 2D map
-            map.flyTo([capitalLatLng[0], capitalLatLng[1]], 5, { duration: 1.5, easeLinearity: 0.25 });
+            map.flyTo([capitalLatLng[0], capitalLatLng[1]], 5, { duration: 0.5, easeLinearity: 0.25 });
         }
 
     } catch (error) {
@@ -254,7 +298,8 @@ function closePanel() {
     if (currentCapitalMarker) map.removeLayer(currentCapitalMarker);
     selectedFeatureId = null;
     if (geojsonLayer) geojsonLayer.eachLayer(l => geojsonLayer.resetStyle(l));
-    map.setView([20, 0], 2);
+    map.stop();
+    map.setView([20, 0], 2, { animate: false });
 }
 
 closeBtn.addEventListener('click', closePanel);

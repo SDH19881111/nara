@@ -4,13 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>세계 세계 탐험대!</title>
+    <title>세계 탐험대!</title>
     <!-- In-App Browser Escape Script -->
     <script>
         (function () {
             var userAgent = navigator.userAgent.toLowerCase();
             var targetUrl = location.href;
-            
+
             // 인앱 브라우저 감지 (카카오톡, 페이스북, 인스타그램, 네이버, 라인, 다음)
             if (userAgent.match(/kakaotalk|facebook|fban|fbav|fb_iab|instagram|naver|line|daum/i)) {
                 if (userAgent.match(/android/i)) {
@@ -31,11 +31,6 @@
             }
         })();
     </script>
-    <!-- Google Fonts for Kid-friendly typography -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
-
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="lib/leaflet.css" />
 
@@ -49,7 +44,7 @@
 
     <div id="info-panel" class="hidden">
         <h1 id="country-name">나라 이름</h1>
-        <img id="country-flag" src="" alt="국기">
+        <img id="country-flag" alt="국기">
         <div class="capital-container">
             <span class="capital-label">수도:</span>
             <span id="capital-name">수도 이름</span>
